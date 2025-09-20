@@ -1,13 +1,25 @@
 #!/bin/bash
-# Ballers Distro - Ultra Lightweight Debian Bookworm Build Script
-# Run this on a Debian/Ubuntu system
+# Ballers Distro - Fixed Build Script for ARM64 Ubuntu
+# Run this on Ubuntu 24.04 Noble
 
 set -e
 
 echo "=== Building Ballers Distro - Ultra Lightweight Debian Bookworm ==="
 
-# Install required packages
+# Fix Ubuntu Noble ARM64 repository issues first
+echo "=== Fixing Ubuntu Noble ARM64 repository issues ==="
+sudo sed -i 's/^deb \[arch=amd64,arm64\]/deb [arch=amd64]/' /etc/apt/sources.list.d/*.list 2>/dev/null || true
+sudo sed -i 's/^deb-src \[arch=amd64,arm64\]/deb-src [arch=amd64]/' /etc/apt/sources.list.d/*.list 2>/dev/null || true
+
+# Remove problematic ARM64 architecture if added
+sudo dpkg --remove-architecture arm64 2>/dev/null || true
+
+# Clean and update
+sudo apt clean
+sudo rm -rf /var/lib/apt/lists/*
 sudo apt update
+
+# Install required packages (force amd64 architecture)
 sudo apt install -y live-build debootstrap xorriso squashfs-tools
 
 # Create build directory
@@ -17,7 +29,7 @@ cd ~/ballers-distro
 # Clean any previous build
 sudo rm -rf .build auto config
 
-# Initialize live-build configuration
+# Initialize live-build configuration for amd64 target
 lb config \
     --distribution bookworm \
     --debian-installer false \
@@ -29,13 +41,19 @@ lb config \
     --bootappend-live "boot=live components quiet splash" \
     --bootloader syslinux \
     --linux-flavours amd64 \
+    --architectures amd64 \
     --system live \
     --cache true \
     --debootstrap-options "--variant=minbase" \
     --hdd-label "BALLERS" \
     --iso-application "Ballers Distro" \
     --iso-publisher "Ballers Team" \
-    --iso-volume "Ballers Distro v1.0"
+    --iso-volume "Ballers Distro v1.0" \
+    --mirror-bootstrap "http://deb.debian.org/debian/" \
+    --mirror-chroot "http://deb.debian.org/debian/" \
+    --mirror-chroot-security "http://security.debian.org/" \
+    --mirror-binary "http://deb.debian.org/debian/" \
+    --mirror-binary-security "http://security.debian.org/"
 
 # Create package lists directory
 mkdir -p config/package-lists
